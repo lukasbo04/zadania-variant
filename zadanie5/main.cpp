@@ -11,18 +11,27 @@
 //    Suma i iloczyn zawierają kolejne węzły, więc typ jest rekurencyjny.
 //
 //    Wariant nie może zawierać samego siebie bezpośrednio, dlatego węzeł to
-//    struktura Wezel z wariantem w środku, a dzieci leżą w std::vector<Wezel>
-//    (od C++17 vector wolno zadeklarować dla jeszcze niekompletnego typu).
+//    struktura Node z wariantem w środku, a dzieci leżą w std::vector<Node>.
 //
-//    Typy i funkcje budujące drzewo (liczba, zmienna, suma, iloczyn) są
-//    gotowe. Przykład: suma({liczba(1), zmienna("x")}) to wyrażenie 1 + x.
+//    Dlaczego std::vector<Node> kompiluje się, skoro Node w tym miejscu nie
+//    jest jeszcze zdefiniowany? Od C++17 szablony std::vector, std::list
+//    i std::forward_list (ale nie np. std::map) można zainstancjować dla
+//    niekompletnego typu elementu, np. użyć vector<Node> jako typu pola
+//    w Sum i Product. Typ elementu musi być jednak kompletny, zanim użyjesz
+//    jakiejkolwiek składowej wektora (konstruktora, destruktora, size(),
+//    push_back() itd.). Tutaj tak jest: Node jest w pełni zdefiniowany,
+//    zanim jakikolwiek obiekt Sum lub Product zostanie utworzony,
+//    skopiowany albo zniszczony.
+//
+//    Typy i funkcje budujące drzewo (number, variable, sum, product) są
+//    gotowe. Przykład: sum({number(1), variable("x")}) to wyrażenie 1 + x.
 //
 //  CO ROBISZ
-//    a) oblicz    wartość wyrażenia dla podanych wartości zmiennych,
-//    b) tekst     wyrażenie zapisane tekstem z nawiasami,
-//    c) podstaw   nowe drzewo, w którym zmienna zastąpiona jest liczbą.
+//    a) evaluate     wartość wyrażenia dla podanych wartości zmiennych,
+//    b) to_text      wyrażenie zapisane tekstem z nawiasami,
+//    c) substitute   nowe drzewo, w którym zmienna zastąpiona jest liczbą.
 //
-//    Wszystkie trzy funkcje piszesz przez std::visit na polu Wezel::wartosc.
+//    Wszystkie trzy funkcje piszesz przez std::visit na polu Node::value.
 //
 //  JAK SPRAWDZIĆ
 //    Skompiluj i uruchom program. [OK] = test zaliczony, [BLAD] = do poprawy.
@@ -59,19 +68,19 @@ static int failures = 0;
     } while (0)
 
 // Sprawdza, czy wyrażenie rzuca wyjątek podanego typu.
-#define CHECK_THROWS(TypWyjatku, ...)                                      \
+#define CHECK_THROWS(ExceptionType, ...)                                      \
     do {                                                                   \
-        bool zlapano = false;                                              \
+        bool caught = false;                                              \
         try {                                                              \
             (void)(__VA_ARGS__);                                           \
-        } catch (const TypWyjatku&) {                                      \
-            zlapano = true;                                                \
+        } catch (const ExceptionType&) {                                      \
+            caught = true;                                                \
         } catch (...) {                                                    \
         }                                                                  \
-        if (zlapano) {                                                     \
-            std::cout << "[OK]   rzuca " #TypWyjatku ": " #__VA_ARGS__ << '\n'; \
+        if (caught) {                                                     \
+            std::cout << "[OK]   rzuca " #ExceptionType ": " #__VA_ARGS__ << '\n'; \
         } else {                                                           \
-            std::cout << "[BLAD] nie rzuca " #TypWyjatku ": " #__VA_ARGS__ << '\n'; \
+            std::cout << "[BLAD] nie rzuca " #ExceptionType ": " #__VA_ARGS__ << '\n'; \
             ++failures;                                                    \
         }                                                                  \
     } while (0)
@@ -104,83 +113,83 @@ template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 // ----------------------------------------------------------------------------
 //  GOTOWE: drzewo wyrażeń
 // ----------------------------------------------------------------------------
-struct Wezel;                                      // deklaracja wyprzedzająca
+struct Node;                                      // deklaracja wyprzedzająca
 
-struct Suma { std::vector<Wezel> skladniki; };
-struct Iloczyn { std::vector<Wezel> czynniki; };
+struct Sum { std::vector<Node> terms; };
+struct Product { std::vector<Node> factors; };
 
-struct Wezel {
-    std::variant<double, std::string, Suma, Iloczyn> wartosc;
+struct Node {
+    std::variant<double, std::string, Sum, Product> value;
     //           0       1            2     3
 };
 
 // Funkcje budujące drzewo.
-Wezel liczba(double x) { return Wezel{ x }; }
-Wezel zmienna(std::string nazwa) { return Wezel{ std::move(nazwa) }; }
-Wezel suma(std::vector<Wezel> v) { return Wezel{ Suma{ std::move(v) } }; }
-Wezel iloczyn(std::vector<Wezel> v) { return Wezel{ Iloczyn{ std::move(v) } }; }
+Node number(double x) { return Node{ x }; }
+Node variable(std::string name) { return Node{ std::move(name) }; }
+Node sum(std::vector<Node> children) { return Node{ Sum{ std::move(children) } }; }
+Node product(std::vector<Node> children) { return Node{ Product{ std::move(children) } }; }
 
 // Przykład: wyrażenie 1 + x + 2 * y
-//   suma({liczba(1), zmienna("x"), iloczyn({liczba(2), zmienna("y")})})
+//   sum({number(1), variable("x"), product({number(2), variable("y")})})
 
 // ----------------------------------------------------------------------------
-//  GOTOWE: pomocniki do zapisu tekstowego (przydadzą się w funkcji tekst)
+//  GOTOWE: pomocniki do zapisu tekstowego (przydadzą się w funkcji to_text)
 // ----------------------------------------------------------------------------
-//  na_tekst(3)    daje "3"
-//  na_tekst(2.5)  daje "2.5"
-[[maybe_unused]] static std::string na_tekst(double x) {
+//  number_to_text(3)    daje "3"
+//  number_to_text(2.5)  daje "2.5"
+[[maybe_unused]] static std::string number_to_text(double x) {
     std::ostringstream os;
     os << x;
     return os.str();
 }
 
-//  polacz({"a", "b", "c"}, " + ")  daje "a + b + c"
-//  polacz({}, " + ")               daje ""
-[[maybe_unused]] static std::string polacz(const std::vector<std::string>& czesci,
+//  join({"a", "b", "c"}, " + ")  daje "a + b + c"
+//  join({}, " + ")               daje ""
+[[maybe_unused]] static std::string join(const std::vector<std::string>& parts,
     const std::string& separator) {
-    std::string wynik;
-    for (std::size_t i = 0; i < czesci.size(); ++i) {
-        if (i > 0) wynik += separator;
-        wynik += czesci[i];
+    std::string result;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0) result += separator;
+        result += parts[i];
     }
-    return wynik;
+    return result;
 }
 
 // ----------------------------------------------------------------------------
 //  WSKAZÓWKI OGÓLNE (dla wszystkich trzech funkcji)
 // ----------------------------------------------------------------------------
-//    - Wizytujesz pole w.wartosc (a nie sam węzeł w):
-//          std::visit(overloaded{ ...cztery lambdy... }, w.wartosc);
-//    - Cztery lambdy: dla double, dla std::string, dla Suma, dla Iloczyn.
+//    - Wizytujesz pole node.value (a nie sam węzeł node):
+//          std::visit(overloaded{ ...cztery lambdy... }, node.value);
+//    - Cztery lambdy: dla double, dla std::string, dla Sum, dla Product.
 //    - Dzieci węzła przetwarzasz, wywołując TĘ SAMĄ funkcję (rekurencja)
 //      wewnątrz lambdy. Lambda musi przechwycić pozostałe argumenty funkcji:
-//      zapisz ją jako [&](const Suma& s) { ... }.
+//      zapisz ją jako [&](const Sum& s) { ... }.
 //    - Wszystkie lambdy w jednym std::visit muszą zwracać ten sam typ.
 
 // ----------------------------------------------------------------------------
-//  a) oblicz
+//  a) evaluate
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć wartość wyrażenia:
 //
 //                 liczba   ->  ta liczba
-//                 zmienna  ->  jej wartość z mapy `zmienne`; gdy zmiennej
+//                 zmienna  ->  jej wartość z mapy `variables`; gdy zmiennej
 //                              nie ma w mapie, rzuć std::out_of_range
 //                 suma     ->  suma wartości składników (suma pusta = 0)
 //                 iloczyn  ->  iloczyn wartości czynników (iloczyn pusty = 1)
 //
 //  UŻYJ:        std::visit; wszystkie lambdy zwracają double
-double oblicz(const Wezel& w, const std::map<std::string, double>& zmienne) {
-    (void)w;
-    (void)zmienne;
+double evaluate(const Node& node, const std::map<std::string, double>& variables) {
+    (void)node;
+    (void)variables;
     return -1.0;
 }
 
 // ----------------------------------------------------------------------------
-//  b) tekst
+//  b) to_text
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć zapis tekstowy wyrażenia:
 //
-//                 liczba   ->  na_tekst(liczba)
+//                 liczba   ->  number_to_text(x)
 //                 zmienna  ->  jej nazwa
 //                 suma     ->  "(" + składniki połączone przez " + " + ")"
 //                 iloczyn  ->  "(" + czynniki połączone przez " * " + ")"
@@ -188,27 +197,27 @@ double oblicz(const Wezel& w, const std::map<std::string, double>& zmienne) {
 //               Przykład:  1 + x + 2 * y  daje  "(1 + x + (2 * y))".
 //               Suma albo iloczyn bez dzieci daje "()".
 //
-//  UŻYJ:        std::visit, polacz, na_tekst; lambdy zwracają std::string
-std::string tekst(const Wezel& w) {
-    (void)w;
+//  UŻYJ:        std::visit, join, number_to_text; lambdy zwracają std::string
+std::string to_text(const Node& node) {
+    (void)node;
     return "TODO";
 }
 
 // ----------------------------------------------------------------------------
-//  c) podstaw
+//  c) substitute
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć NOWE drzewo o tej samej budowie, w którym każda zmienna
-//               o nazwie `nazwa` jest zastąpiona liczbą `wartosc`.
+//               o nazwie `name` jest zastąpiona liczbą `replacement`.
 //               Zmienne o innych nazwach i liczby zostają bez zmian.
-//               Drzewo wejściowe `w` ma pozostać nietknięte.
+//               Drzewo wejściowe `node` ma pozostać nietknięte.
 //
-//  UŻYJ:        std::visit; wszystkie lambdy zwracają Wezel ("-> Wezel");
-//               wynik buduj funkcjami liczba, zmienna, suma, iloczyn
-Wezel podstaw(const Wezel& w, const std::string& nazwa, double wartosc) {
-    (void)w;
-    (void)nazwa;
-    (void)wartosc;
-    return Wezel{};
+//  UŻYJ:        std::visit; wszystkie lambdy zwracają Node ("-> Node");
+//               wynik buduj funkcjami number, variable, sum, product
+Node substitute(const Node& node, const std::string& name, double replacement) {
+    (void)node;
+    (void)name;
+    (void)replacement;
+    return Node{};
 }
 
 // ============================================================================
@@ -216,79 +225,79 @@ Wezel podstaw(const Wezel& w, const std::string& nazwa, double wartosc) {
 // ============================================================================
 
 int main() {
-    using Zmienne = std::map<std::string, double>;
+    using Variables = std::map<std::string, double>;
 
-    section("a) oblicz", [] {
-        CHECK(oblicz(liczba(2.5), {}) == 2.5);
-        CHECK(oblicz(zmienna("x"), { { "x", 4 } }) == 4);
-        CHECK(oblicz(suma({ liczba(1), liczba(2), liczba(3.5) }), {}) == 6.5);
-        CHECK(oblicz(iloczyn({ liczba(2), liczba(3), liczba(4) }), {}) == 24);
-        CHECK(oblicz(suma({}), {}) == 0);
-        CHECK(oblicz(iloczyn({}), {}) == 1);
+    section("a) evaluate", [] {
+        CHECK(evaluate(number(2.5), {}) == 2.5);
+        CHECK(evaluate(variable("x"), { { "x", 4 } }) == 4);
+        CHECK(evaluate(sum({ number(1), number(2), number(3.5) }), {}) == 6.5);
+        CHECK(evaluate(product({ number(2), number(3), number(4) }), {}) == 24);
+        CHECK(evaluate(sum({}), {}) == 0);
+        CHECK(evaluate(product({}), {}) == 1);
 
         // (1 + x + (2 * y)) dla x = 3, y = 4
-        const Wezel e = suma({ liczba(1), zmienna("x"), iloczyn({ liczba(2), zmienna("y") }) });
-        CHECK(oblicz(e, { { "x", 3 },{ "y", 4 } }) == 12);
-        CHECK(oblicz(e, { { "x", 0 },{ "y", 0 } }) == 1);
+        const Node e = sum({ number(1), variable("x"), product({ number(2), variable("y") }) });
+        CHECK(evaluate(e, { { "x", 3 },{ "y", 4 } }) == 12);
+        CHECK(evaluate(e, { { "x", 0 },{ "y", 0 } }) == 1);
 
         // (((a * 2) + 1) * a) dla a = 3
-        const Wezel g = iloczyn({ suma({ iloczyn({ zmienna("a"), liczba(2) }), liczba(1) }), zmienna("a") });
-        CHECK(oblicz(g, { { "a", 3 } }) == 21);
+        const Node g = product({ sum({ product({ variable("a"), number(2) }), number(1) }), variable("a") });
+        CHECK(evaluate(g, { { "a", 3 } }) == 21);
 
-        CHECK_THROWS(std::out_of_range, oblicz(zmienna("brak"), {}));
-        CHECK_THROWS(std::out_of_range, oblicz(e, { { "x", 3 } }));   // brakuje y
+        CHECK_THROWS(std::out_of_range, evaluate(variable("brak"), {}));
+        CHECK_THROWS(std::out_of_range, evaluate(e, { { "x", 3 } }));   // brakuje y
         });
 
-    section("b) tekst", [] {
-        CHECK(tekst(liczba(3)) == "3");
-        CHECK(tekst(liczba(2.5)) == "2.5");
-        CHECK(tekst(zmienna("x")) == "x");
-        CHECK(tekst(suma({ liczba(1), liczba(2) })) == "(1 + 2)");
-        CHECK(tekst(iloczyn({ liczba(2), liczba(3), zmienna("z") })) == "(2 * 3 * z)");
-        CHECK(tekst(suma({})) == "()");
-        CHECK(tekst(iloczyn({})) == "()");
+    section("b) to_text", [] {
+        CHECK(to_text(number(3)) == "3");
+        CHECK(to_text(number(2.5)) == "2.5");
+        CHECK(to_text(variable("x")) == "x");
+        CHECK(to_text(sum({ number(1), number(2) })) == "(1 + 2)");
+        CHECK(to_text(product({ number(2), number(3), variable("z") })) == "(2 * 3 * z)");
+        CHECK(to_text(sum({})) == "()");
+        CHECK(to_text(product({})) == "()");
 
-        const Wezel e = suma({ liczba(1), zmienna("x"), iloczyn({ liczba(2), zmienna("y") }) });
-        CHECK(tekst(e) == "(1 + x + (2 * y))");
+        const Node e = sum({ number(1), variable("x"), product({ number(2), variable("y") }) });
+        CHECK(to_text(e) == "(1 + x + (2 * y))");
 
-        const Wezel g = iloczyn({ suma({ iloczyn({ zmienna("a"), liczba(2) }), liczba(1) }), zmienna("a") });
-        CHECK(tekst(g) == "(((a * 2) + 1) * a)");
+        const Node g = product({ sum({ product({ variable("a"), number(2) }), number(1) }), variable("a") });
+        CHECK(to_text(g) == "(((a * 2) + 1) * a)");
         });
 
-    section("c) podstaw", [] {
-        const Wezel e = suma({ liczba(1), zmienna("x"), iloczyn({ liczba(2), zmienna("y") }) });
+    section("c) substitute", [] {
+        const Node e = sum({ number(1), variable("x"), product({ number(2), variable("y") }) });
 
-        const Wezel p = podstaw(e, "x", 3);
-        CHECK(tekst(p) == "(1 + 3 + (2 * y))");
-        CHECK(oblicz(p, { { "y", 4 } }) == 12);
+        const Node p = substitute(e, "x", 3);
+        CHECK(to_text(p) == "(1 + 3 + (2 * y))");
+        CHECK(evaluate(p, { { "y", 4 } }) == 12);
 
         // Drzewo wejściowe zostaje nietknięte.
-        CHECK(tekst(e) == "(1 + x + (2 * y))");
+        CHECK(to_text(e) == "(1 + x + (2 * y))");
 
         // Podstawienie dwóch zmiennych po kolei daje wyrażenie bez zmiennych.
-        const Wezel pp = podstaw(p, "y", 4);
-        CHECK(tekst(pp) == "(1 + 3 + (2 * 4))");
-        CHECK(oblicz(pp, {}) == 12);
+        const Node pp = substitute(p, "y", 4);
+        CHECK(to_text(pp) == "(1 + 3 + (2 * 4))");
+        CHECK(evaluate(pp, {}) == 12);
 
         // Inna nazwa: nic się nie zmienia.
-        CHECK(tekst(podstaw(e, "z", 100)) == "(1 + x + (2 * y))");
+        CHECK(to_text(substitute(e, "z", 100)) == "(1 + x + (2 * y))");
 
         // Liście i wielokrotne wystąpienie zmiennej.
-        CHECK(tekst(podstaw(zmienna("x"), "x", 7)) == "7");
-        CHECK(tekst(podstaw(zmienna("x"), "y", 7)) == "x");
-        CHECK(tekst(podstaw(liczba(5), "x", 7)) == "5");
-        const Wezel g = iloczyn({ suma({ iloczyn({ zmienna("a"), liczba(2) }), liczba(1) }), zmienna("a") });
-        CHECK(tekst(podstaw(g, "a", 3)) == "(((3 * 2) + 1) * 3)");
-        CHECK(oblicz(podstaw(g, "a", 3), {}) == 21);
-        CHECK(tekst(podstaw(suma({}), "x", 1)) == "()");
+        CHECK(to_text(substitute(variable("x"), "x", 7)) == "7");
+        CHECK(to_text(substitute(variable("x"), "y", 7)) == "x");
+        CHECK(to_text(substitute(number(5), "x", 7)) == "5");
+        const Node g = product({ sum({ product({ variable("a"), number(2) }), number(1) }), variable("a") });
+        CHECK(to_text(substitute(g, "a", 3)) == "(((3 * 2) + 1) * 3)");
+        CHECK(evaluate(substitute(g, "a", 3), {}) == 21);
+        CHECK(to_text(substitute(sum({}), "x", 1)) == "()");
         });
 
     section("Przyklad: x = 3, y = 4", [] {
-        const Wezel e = suma({ liczba(1), zmienna("x"), iloczyn({ liczba(2), zmienna("y") }) });
-        const Zmienne wartosci = { { "x", 3 },{ "y", 4 } };
-        std::cout << "wyrazenie: " << tekst(e) << '\n';
-        std::cout << "wartosc:   " << oblicz(e, wartosci) << '\n';
-        std::cout << "po x = 3:  " << tekst(podstaw(e, "x", 3)) << '\n';
+        const Node e = sum({ number(1), variable("x"), product({ number(2), variable("y") }) });
+        const Variables values = { { "x", 3 },{ "y", 4 } };
+        std::cout << "wyrazenie: " << to_text(e) << '\n';
+        std::cout << "wartosc:   " << evaluate(e, values) << '\n';
+        std::cout << "po x = 3:  " << to_text(substitute(e, "x", 3)) << '\n';
         });
 
     std::cout << (failures == 0 ? "\nWszystko OK.\n" : "\nSa bledy - popraw kod.\n");

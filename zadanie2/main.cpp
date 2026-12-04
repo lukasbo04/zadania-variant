@@ -4,16 +4,16 @@
 //
 //  OPIS
 //    Aplikacja trzyma w jednym "gnieździe" informację, czy ktoś jest
-//    zalogowany. Sesja nie ma konstruktora domyślnego, więc gniazdo zaczyna
+//    zalogowany. Session nie ma konstruktora domyślnego, więc gniazdo zaczyna
 //    jako std::monostate, czyli "pusta" alternatywa:
 //
-//        using Gniazdo = std::variant<std::monostate, Sesja>;
-//                                     numer 0         1
+//        using Slot = std::variant<std::monostate, Session>;
+//                                  numer 0         1
 //
 //  CO ROBISZ
 //    CZĘŚĆ A  Przewidywanie: wpisujesz odpowiedzi w miejsce "???" (w main).
-//    CZĘŚĆ B  Uzupełniasz pięć funkcji: zaloguj, wyloguj, czy_zalogowany,
-//             kto, zmien_uzytkownika.
+//    CZĘŚĆ B  Uzupełniasz pięć funkcji: log_in, log_out, is_logged_in,
+//             current_user, change_username.
 //
 //  JAK SPRAWDZIĆ
 //    Skompiluj i uruchom program. [OK] = test zaliczony, [BLAD] = do poprawy.
@@ -74,14 +74,14 @@ static std::string yes_no(bool value) { return value ? "true" : "false"; }
 //  TWOJE ZADANIE
 // ============================================================================
 
-struct Sesja {
-    explicit Sesja(std::string u) : uzytkownik(std::move(u)) {}
-    std::string uzytkownik;
+struct Session {
+    explicit Session(std::string u) : username(std::move(u)) {}
+    std::string username;
 };
 
-// Sesja nie ma konstruktora domyślnego, więc na pierwszym miejscu stoi
+// Session nie ma konstruktora domyślnego, więc na pierwszym miejscu stoi
 // std::monostate. Dzięki temu cały wariant da się utworzyć bez argumentów.
-using Gniazdo = std::variant<std::monostate, Sesja>;
+using Slot = std::variant<std::monostate, Session>;
 
 // ----------------------------------------------------------------------------
 //  CZĘŚĆ A: przewidywanie  -->  wpisz odpowiedzi w main(), wiersze z "???"
@@ -96,55 +96,55 @@ using Gniazdo = std::variant<std::monostate, Sesja>;
 // ----------------------------------------------------------------------------
 
 // ............................................................................
-//  B1. zaloguj
+//  B1. log_in
 // ............................................................................
 //  ZADANIE:     Zapisz w gnieździe nową Sesję użytkownika. Jeśli ktoś był
 //               już zalogowany, jego sesja zostaje zastąpiona.
-//  UŻYJ:        g.emplace<Sesja>(...)
-void zaloguj(Gniazdo& g, const std::string& uzytkownik) {
+//  UŻYJ:        g.emplace<Session>(...)
+void log_in(Slot& g, const std::string& username) {
     (void)g;
-    (void)uzytkownik;
+    (void)username;
 }
 
 // ............................................................................
-//  B2. wyloguj
+//  B2. log_out
 // ............................................................................
 //  ZADANIE:     Gniazdo ma wrócić do stanu "nikt nie jest zalogowany".
-void wyloguj(Gniazdo& g) {
+void log_out(Slot& g) {
     (void)g;
 }
 
 // ............................................................................
-//  B3. czy_zalogowany
+//  B3. is_logged_in
 // ............................................................................
-//  ZADANIE:     Zwróć true, gdy w gnieździe jest Sesja.
-//  UŻYJ:        std::holds_alternative<Sesja>(g)
-bool czy_zalogowany(const Gniazdo& g) {
+//  ZADANIE:     Zwróć true, gdy w gnieździe jest Session.
+//  UŻYJ:        std::holds_alternative<Session>(g)
+bool is_logged_in(const Slot& g) {
     (void)g;
     return false;
 }
 
 // ............................................................................
-//  B4. kto
+//  B4. current_user
 // ............................................................................
 //  ZADANIE:     Zwróć nazwę zalogowanego użytkownika albo "nikt".
-//  UŻYJ:        std::get_if<Sesja>(&g)
-std::string kto(const Gniazdo& g) {
+//  UŻYJ:        std::get_if<Session>(&g)
+std::string current_user(const Slot& g) {
     (void)g;
     return "TODO";
 }
 
 // ............................................................................
-//  B5. zmien_uzytkownika
+//  B5. change_username
 // ............................................................................
 //  ZADANIE:     Jeśli ktoś jest zalogowany, zmień nazwę użytkownika w
-//               ISTNIEJĄCEJ sesji na `nowa` i zwróć true. W przeciwnym
+//               ISTNIEJĄCEJ sesji na `new_username` i zwróć true. W przeciwnym
 //               razie nic nie zmieniaj (gniazdo ma zostać puste) i zwróć
 //               false. Nie twórz nowej sesji.
-//  UŻYJ:        std::get_if<Sesja>(&g)
-bool zmien_uzytkownika(Gniazdo& g, const std::string& nowa) {
+//  UŻYJ:        std::get_if<Session>(&g)
+bool change_username(Slot& g, const std::string& new_username) {
     (void)g;
-    (void)nowa;
+    (void)new_username;
     return false;
 }
 
@@ -153,34 +153,34 @@ bool zmien_uzytkownika(Gniazdo& g, const std::string& nowa) {
 //  (jedyny wyjątek: odpowiedzi "???" w części A)
 // ============================================================================
 
-static_assert(std::is_default_constructible_v<Gniazdo>,
-    "Gniazdo (z monostate) ma domyslny konstruktor");
-static_assert(!std::is_default_constructible_v<std::variant<Sesja>>,
-    "variant<Sesja> bez monostate nie ma domyslnego konstruktora");
+static_assert(std::is_default_constructible_v<Slot>,
+    "Slot (z monostate) ma domyslny konstruktor");
+static_assert(!std::is_default_constructible_v<std::variant<Session>>,
+    "variant<Session> bez monostate nie ma domyslnego konstruktora");
 
 int main() {
     section("CZESC A: przewidywanie", [] {
         // Wpisz w miejsce "???": numer alternatywy, true / false albo tekst.
-        Gniazdo g;
-        check("g.index() po: Gniazdo g;",
+        Slot g;
+        check("g.index() po: Slot g;",
             std::to_string(g.index()), "???");
         check("std::holds_alternative<std::monostate>(g)",
             yes_no(std::holds_alternative<std::monostate>(g)), "???");
 
-        g.emplace<Sesja>("ada");
-        check("g.index() po: g.emplace<Sesja>(\"ada\");",
+        g.emplace<Session>("ada");
+        check("g.index() po: g.emplace<Session>(\"ada\");",
             std::to_string(g.index()), "???");
 
-        Gniazdo kopia = g;
-        std::get<Sesja>(kopia).uzytkownik = "jan";
-        check("std::get<Sesja>(g).uzytkownik po zmianie kopii",
-            std::get<Sesja>(g).uzytkownik, "???");
+        Slot copy = g;
+        std::get<Session>(copy).username = "jan";
+        check("std::get<Session>(g).username po zmianie kopii",
+            std::get<Session>(g).username, "???");
 
-        g.swap(kopia);
-        check("std::get<Sesja>(g).uzytkownik po g.swap(kopia)",
-            std::get<Sesja>(g).uzytkownik, "???");
-        check("std::get<Sesja>(kopia).uzytkownik po g.swap(kopia)",
-            std::get<Sesja>(kopia).uzytkownik, "???");
+        g.swap(copy);
+        check("std::get<Session>(g).username po g.swap(copy)",
+            std::get<Session>(g).username, "???");
+        check("std::get<Session>(copy).username po g.swap(copy)",
+            std::get<Session>(copy).username, "???");
 
         g = std::monostate{};
         check("g.index() po: g = std::monostate{};",
@@ -188,35 +188,35 @@ int main() {
         });
 
     section("CZESC B: funkcje", [] {
-        Gniazdo g;
+        Slot g;
         CHECK(g.index() == 0);
-        CHECK(!czy_zalogowany(g));
-        CHECK(kto(g) == "nikt");
-        CHECK(!zmien_uzytkownika(g, "x"));
-        CHECK(g.index() == 0);          // zmien_uzytkownika nie tworzy sesji
+        CHECK(!is_logged_in(g));
+        CHECK(current_user(g) == "nikt");
+        CHECK(!change_username(g, "x"));
+        CHECK(g.index() == 0);          // change_username nie tworzy sesji
 
-        zaloguj(g, "ada");
+        log_in(g, "ada");
         CHECK(g.index() == 1);
-        CHECK(czy_zalogowany(g));
-        CHECK(kto(g) == "ada");
+        CHECK(is_logged_in(g));
+        CHECK(current_user(g) == "ada");
 
-        zaloguj(g, "jan");              // zastępuje poprzednią sesję
-        CHECK(kto(g) == "jan");
+        log_in(g, "jan");              // zastępuje poprzednią sesję
+        CHECK(current_user(g) == "jan");
 
-        CHECK(zmien_uzytkownika(g, "ewa"));
-        CHECK(kto(g) == "ewa");
+        CHECK(change_username(g, "ewa"));
+        CHECK(current_user(g) == "ewa");
         CHECK(g.index() == 1);
 
-        Gniazdo h = g;                  // kopia jest niezależna
-        CHECK(zmien_uzytkownika(h, "zosia"));
-        CHECK(kto(h) == "zosia");
-        CHECK(kto(g) == "ewa");
+        Slot h = g;                  // kopia jest niezależna
+        CHECK(change_username(h, "zosia"));
+        CHECK(current_user(h) == "zosia");
+        CHECK(current_user(g) == "ewa");
 
-        wyloguj(g);
+        log_out(g);
         CHECK(g.index() == 0);
-        CHECK(!czy_zalogowany(g));
-        CHECK(kto(g) == "nikt");
-        CHECK(kto(h) == "zosia");       // wylogowanie g nie dotyka h
+        CHECK(!is_logged_in(g));
+        CHECK(current_user(g) == "nikt");
+        CHECK(current_user(h) == "zosia");       // wylogowanie g nie dotyka h
         });
 
     std::cout << (failures == 0 ? "\nWszystko OK.\n" : "\nSa bledy - popraw kod.\n");

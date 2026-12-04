@@ -6,15 +6,15 @@
 //    Pole formularza może zawierać tekst, liczbę całkowitą albo liczbę
 //    rzeczywistą:
 //
-//        using Pole = std::variant<std::string, int, double>;
+//        using Field = std::variant<std::string, int, double>;
 //
 //    Sprawdzisz, co dzieje się z wariantem po przypisaniach, i przećwiczysz
 //    trzy sposoby pytania wariantu o jego zawartość.
 //
 //  CO ROBISZ
 //    CZĘŚĆ A  Przewidywanie: wpisujesz odpowiedzi w miejsce "???" (w main).
-//    CZĘŚĆ B  Uzupełniasz cztery funkcje: rodzaj, czy_liczba,
-//             calkowita_lub, tekst_lub_brak.
+//    CZĘŚĆ B  Uzupełniasz cztery funkcje: kind, is_number,
+//             int_or, text_or_none.
 //
 //  JAK SPRAWDZIĆ
 //    Skompiluj i uruchom program. [OK] = test zaliczony, [BLAD] = do poprawy.
@@ -74,8 +74,8 @@ static std::string yes_no(bool value) { return value ? "true" : "false"; }
 //  TWOJE ZADANIE
 // ============================================================================
 
-using Pole = std::variant<std::string, int, double>;
-//                        numer 0      1    2
+using Field = std::variant<std::string, int, double>;
+//                         numer 0      1    2
 
 // ----------------------------------------------------------------------------
 //  CZĘŚĆ A: przewidywanie  -->  wpisz odpowiedzi w main(), wiersze z "???"
@@ -91,45 +91,45 @@ using Pole = std::variant<std::string, int, double>;
 // ----------------------------------------------------------------------------
 
 // ............................................................................
-//  B1. rodzaj
+//  B1. kind
 // ............................................................................
 //  ZADANIE:     Zwróć nazwę aktywnej alternatywy:
 //                 0 -> "tekst",  1 -> "calkowita",  2 -> "rzeczywista".
 //  UŻYJ:        p.index()
-std::string rodzaj(const Pole& p) {
+std::string kind(const Field& p) {
     (void)p;
     return "TODO";
 }
 
 // ............................................................................
-//  B2. czy_liczba
+//  B2. is_number
 // ............................................................................
 //  ZADANIE:     Zwróć true, gdy w polu jest liczba (int albo double).
 //  UŻYJ:        std::holds_alternative
-bool czy_liczba(const Pole& p) {
+bool is_number(const Field& p) {
     (void)p;
     return false;
 }
 
 // ............................................................................
-//  B3. calkowita_lub
+//  B3. int_or
 // ............................................................................
 //  ZADANIE:     Zwróć liczbę całkowitą z pola. Gdy aktywna jest inna
-//               alternatywa, zwróć wartość `domyslna`.
+//               alternatywa, zwróć wartość `default_value`.
 //  UŻYJ:        std::get_if (bez wyjątków)
-int calkowita_lub(const Pole& p, int domyslna) {
+int int_or(const Field& p, int default_value) {
     (void)p;
-    (void)domyslna;
+    (void)default_value;
     return -1000;
 }
 
 // ............................................................................
-//  B4. tekst_lub_brak
+//  B4. text_or_none
 // ............................................................................
 //  ZADANIE:     Zwróć tekst z pola. Gdy aktywna jest inna alternatywa,
 //               zwróć "(brak tekstu)".
 //  UŻYJ:        std::get<std::string> oraz try / catch
-std::string tekst_lub_brak(const Pole& p) {
+std::string text_or_none(const Field& p) {
     (void)p;
     return "TODO";
 }
@@ -139,13 +139,13 @@ std::string tekst_lub_brak(const Pole& p) {
 //  (jedyny wyjątek: odpowiedzi "???" w części A)
 // ============================================================================
 
-static_assert(std::variant_size_v<Pole> == 3, "Pole ma miec trzy alternatywy");
+static_assert(std::variant_size_v<Field> == 3, "Field ma miec trzy alternatywy");
 
 int main() {
     section("CZESC A: przewidywanie", [] {
         // Wpisz w miejsce "???": numer alternatywy (0, 1, 2) albo true / false.
-        Pole p;
-        check("p.index() po: Pole p;", std::to_string(p.index()), "???");
+        Field p;
+        check("p.index() po: Field p;", std::to_string(p.index()), "???");
         p = 42;
         check("p.index() po: p = 42;", std::to_string(p.index()), "???");
         p = 2.5;
@@ -155,9 +155,9 @@ int main() {
         p.emplace<int>(7);
         check("p.index() po: p.emplace<int>(7);", std::to_string(p.index()), "???");
 
-        Pole a = 1;
-        Pole b = 1.0;
-        Pole c = std::string("z");
+        Field a = 1;
+        Field b = 1.0;
+        Field c = std::string("z");
         check("a == b", yes_no(a == b), "???");
         check("a < b", yes_no(a < b), "???");
         check("c < a", yes_no(c < a), "???");
@@ -166,23 +166,23 @@ int main() {
         });
 
     section("CZESC B: odczyt wartosci", [] {
-        CHECK(rodzaj(Pole{ std::string("x") }) == "tekst");
-        CHECK(rodzaj(Pole{ 5 }) == "calkowita");
-        CHECK(rodzaj(Pole{ 5.5 }) == "rzeczywista");
+        CHECK(kind(Field{ std::string("x") }) == "tekst");
+        CHECK(kind(Field{ 5 }) == "calkowita");
+        CHECK(kind(Field{ 5.5 }) == "rzeczywista");
 
-        CHECK(czy_liczba(Pole{ 5 }));
-        CHECK(czy_liczba(Pole{ 5.5 }));
-        CHECK(!czy_liczba(Pole{ std::string("5") }));
+        CHECK(is_number(Field{ 5 }));
+        CHECK(is_number(Field{ 5.5 }));
+        CHECK(!is_number(Field{ std::string("5") }));
 
-        CHECK(calkowita_lub(Pole{ 7 }, -1) == 7);
-        CHECK(calkowita_lub(Pole{ 0 }, 99) == 0);
-        CHECK(calkowita_lub(Pole{ 2.5 }, -1) == -1);
-        CHECK(calkowita_lub(Pole{ std::string("7") }, -1) == -1);
+        CHECK(int_or(Field{ 7 }, -1) == 7);
+        CHECK(int_or(Field{ 0 }, 99) == 0);
+        CHECK(int_or(Field{ 2.5 }, -1) == -1);
+        CHECK(int_or(Field{ std::string("7") }, -1) == -1);
 
-        CHECK(tekst_lub_brak(Pole{ std::string("abc") }) == "abc");
-        CHECK(tekst_lub_brak(Pole{ 5 }) == "(brak tekstu)");
-        CHECK(tekst_lub_brak(Pole{ 2.5 }) == "(brak tekstu)");
-        CHECK(tekst_lub_brak(Pole{}) == "");   // domyślnie: pusty tekst
+        CHECK(text_or_none(Field{ std::string("abc") }) == "abc");
+        CHECK(text_or_none(Field{ 5 }) == "(brak tekstu)");
+        CHECK(text_or_none(Field{ 2.5 }) == "(brak tekstu)");
+        CHECK(text_or_none(Field{}) == "");   // domyślnie: pusty tekst
         });
 
     std::cout << (failures == 0 ? "\nWszystko OK.\n" : "\nSa bledy - popraw kod.\n");

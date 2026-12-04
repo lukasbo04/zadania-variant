@@ -6,16 +6,16 @@
 //    Kasa przyjmuje płatności trzech rodzajów. Każdy rodzaj to osobna
 //    struktura, a razem tworzą wariant:
 //
-//        using Platnosc = std::variant<Gotowka, Karta, Przelew>;
+//        using Payment = std::variant<Cash, Card, Transfer>;
 //
 //    Napiszesz funkcje, które wywołują właściwy kod dla aktywnej alternatywy
 //    przez std::visit, na trzy sposoby: struktura z operator(), lambda
 //    generyczna i zestaw lambd sklejony idiomem "overloaded".
 //
 //  CO ROBISZ
-//    CZĘŚĆ A  Wizytor jako struktura: struktura Opis i funkcja opis.
-//    CZĘŚĆ B  Lambda generyczna: funkcja kwota.
-//    CZĘŚĆ C  Zestaw lambd (overloaded): funkcja prowizja.
+//    CZĘŚĆ A  Wizytor jako struktura: struktura Describe i funkcja describe.
+//    CZĘŚĆ B  Lambda generyczna: funkcja amount_of.
+//    CZĘŚĆ C  Zestaw lambd (overloaded): funkcja commission.
 //    CZĘŚĆ D  Nowy rodzaj płatności (Blik): dopisujesz go do wariantu
 //             i naprawiasz to, co przestanie się kompilować.
 //
@@ -77,43 +77,43 @@ template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 // ----------------------------------------------------------------------------
 //  GOTOWE: rodzaje płatności (kwoty w pełnych złotych)
 // ----------------------------------------------------------------------------
-struct Gotowka { int kwota; };
-struct Karta { int kwota; std::string koncowka; };   // 4 ostatnie cyfry karty
-struct Przelew { int kwota; std::string konto; };      // np. "PL12"
+struct Cash { int amount; };
+struct Card { int amount; std::string last_digits; };   // 4 ostatnie cyfry karty
+struct Transfer { int amount; std::string account; };      // np. "PL12"
 
-// Czwarty rodzaj. Jest już zdefiniowany, ale jeszcze NIE należy do Platnosc.
+// Czwarty rodzaj. Jest już zdefiniowany, ale jeszcze NIE należy do Payment.
 // Dołączysz go w części D.
-struct Blik { int kwota; int kod; };
+struct Blik { int amount; int code; };
 
 // TODO (część D): dopisz Blik jako czwartą alternatywę, na końcu listy.
-using Platnosc = std::variant<Gotowka, Karta, Przelew>;
+using Payment = std::variant<Cash, Card, Transfer>;
 
 // ----------------------------------------------------------------------------
 //  CZĘŚĆ A: wizytor jako struktura
 // ----------------------------------------------------------------------------
-//  ZADANIE:     Uzupełnij trzy operator() w strukturze Opis oraz funkcję
-//               opis, która wywołuje std::visit z obiektem Opis{}.
+//  ZADANIE:     Uzupełnij trzy operator() w strukturze Describe oraz funkcję
+//               describe, która wywołuje std::visit z obiektem Describe{}.
 //               Opis płatności (kwotę zamieniaj na tekst przez std::to_string):
 //
-//                 Gotowka                 ->  "gotowka: 50 zl"
-//                 Karta (końcówka 1234)   ->  "karta ****1234: 50 zl"
-//                 Przelew (konto PL12)    ->  "przelew z konta PL12: 50 zl"
-struct Opis {
-    std::string operator()(const Gotowka& g) const {
-        (void)g;
+//                 Cash                    ->  "gotowka: 50 zl"
+//                 Card (końcówka 1234)    ->  "karta ****1234: 50 zl"
+//                 Transfer (konto PL12)   ->  "przelew z konta PL12: 50 zl"
+struct Describe {
+    std::string operator()(const Cash& cash) const {
+        (void)cash;
         return "TODO";
     }
-    std::string operator()(const Karta& k) const {
-        (void)k;
+    std::string operator()(const Card& card) const {
+        (void)card;
         return "TODO";
     }
-    std::string operator()(const Przelew& p) const {
-        (void)p;
+    std::string operator()(const Transfer& transfer) const {
+        (void)transfer;
         return "TODO";
     }
 };
 
-std::string opis(const Platnosc& p) {
+std::string describe(const Payment& p) {
     (void)p;
     return "TODO";
 }
@@ -121,10 +121,10 @@ std::string opis(const Platnosc& p) {
 // ----------------------------------------------------------------------------
 //  CZĘŚĆ B: lambda generyczna
 // ----------------------------------------------------------------------------
-//  ZADANIE:     Zwróć kwotę płatności. Każdy rodzaj ma pole `kwota`, więc
+//  ZADANIE:     Zwróć kwotę płatności. Każdy rodzaj ma pole `amount`, więc
 //               jedna lambda generyczna obsłuży wszystkie alternatywy.
 //  UŻYJ:        std::visit z lambdą [](const auto& x) { ... }
-int kwota(const Platnosc& p) {
+int amount_of(const Payment& p) {
     (void)p;
     return 0;
 }
@@ -134,12 +134,12 @@ int kwota(const Platnosc& p) {
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć prowizję kasy w pełnych złotych (dzielenie całkowite):
 //
-//                 Gotowka  ->  0
-//                 Karta    ->  2% kwoty, czyli  kwota * 2 / 100
-//                 Przelew  ->  1  (stała, niezależnie od kwoty)
+//                 Cash      ->  0
+//                 Card      ->  2% kwoty, czyli  amount * 2 / 100
+//                 Transfer  ->  1  (stała, niezależnie od kwoty)
 //
 //  UŻYJ:        std::visit z overloaded{...}: po jednej lambdzie na rodzaj.
-int prowizja(const Platnosc& p) {
+int commission(const Payment& p) {
     (void)p;
     return -1;
 }
@@ -148,68 +148,68 @@ int prowizja(const Platnosc& p) {
 //  CZĘŚĆ D: nowy rodzaj płatności
 // ----------------------------------------------------------------------------
 //  KROKI:
-//    1. Dopisz Blik na końcu listy w `using Platnosc = ...` (wyżej).
+//    1. Dopisz Blik na końcu listy w `using Payment = ...` (wyżej).
 //    2. Skompiluj program. Kompilator ma się zatrzymać w funkcjach, które
 //       nie umieją obsłużyć Blika. Zobacz, które to funkcje, a które
 //       skompilowały się bez zmian.
 //    3. Uzupełnij brakujące obsługi:
-//         opis      ->  Blik daje "blik: 50 zl"
-//         prowizja  ->  Blik daje 1% kwoty, czyli  kwota / 100
+//         describe    ->  Blik daje "blik: 50 zl"
+//         commission  ->  Blik daje 1% kwoty, czyli  amount / 100
 //    4. Odkomentuj poniższą linię, żeby włączyć testy Blika:
 //
-// #define WLACZ_BLIK
+// #define ENABLE_BLIK
 
 // ============================================================================
 //  TESTY: nie zmieniaj kodu poniżej
 // ============================================================================
 
-#ifdef WLACZ_BLIK
-static_assert(std::variant_size_v<Platnosc> == 4,
-    "D) Blik ma byc czwarta alternatywa Platnosc");
-static_assert(std::is_same_v<std::variant_alternative_t<3, Platnosc>, Blik>,
+#ifdef ENABLE_BLIK
+static_assert(std::variant_size_v<Payment> == 4,
+    "D) Blik ma byc czwarta alternatywa Payment");
+static_assert(std::is_same_v<std::variant_alternative_t<3, Payment>, Blik>,
     "D) Blik ma byc na koncu listy alternatyw");
 #endif
 
 int main() {
     section("CZESC A: wizytor jako struktura", [] {
-        CHECK(opis(Gotowka{ 50 }) == "gotowka: 50 zl");
-        CHECK(opis(Karta{ 120, "1234" }) == "karta ****1234: 120 zl");
-        CHECK(opis(Przelew{ 300, "PL12" }) == "przelew z konta PL12: 300 zl");
-        Platnosc p = Karta{ 5, "0007" };
-        CHECK(opis(p) == "karta ****0007: 5 zl");
+        CHECK(describe(Cash{ 50 }) == "gotowka: 50 zl");
+        CHECK(describe(Card{ 120, "1234" }) == "karta ****1234: 120 zl");
+        CHECK(describe(Transfer{ 300, "PL12" }) == "przelew z konta PL12: 300 zl");
+        Payment p = Card{ 5, "0007" };
+        CHECK(describe(p) == "karta ****0007: 5 zl");
         });
 
     section("CZESC B: lambda generyczna", [] {
-        CHECK(kwota(Gotowka{ 50 }) == 50);
-        CHECK(kwota(Karta{ 120, "1234" }) == 120);
-        CHECK(kwota(Przelew{ 300, "PL12" }) == 300);
+        CHECK(amount_of(Cash{ 50 }) == 50);
+        CHECK(amount_of(Card{ 120, "1234" }) == 120);
+        CHECK(amount_of(Transfer{ 300, "PL12" }) == 300);
         });
 
     section("CZESC C: overloaded", [] {
-        CHECK(prowizja(Gotowka{ 500 }) == 0);
-        CHECK(prowizja(Karta{ 200, "1234" }) == 4);
-        CHECK(prowizja(Karta{ 149, "1234" }) == 2);   // 298 / 100 = 2
-        CHECK(prowizja(Karta{ 10, "1234" }) == 0);    // 20 / 100 = 0
-        CHECK(prowizja(Przelew{ 10, "PL12" }) == 1);
-        CHECK(prowizja(Przelew{ 9000, "PL12" }) == 1);
+        CHECK(commission(Cash{ 500 }) == 0);
+        CHECK(commission(Card{ 200, "1234" }) == 4);
+        CHECK(commission(Card{ 149, "1234" }) == 2);   // 298 / 100 = 2
+        CHECK(commission(Card{ 10, "1234" }) == 0);    // 20 / 100 = 0
+        CHECK(commission(Transfer{ 10, "PL12" }) == 1);
+        CHECK(commission(Transfer{ 9000, "PL12" }) == 1);
         });
 
-#ifdef WLACZ_BLIK
+#ifdef ENABLE_BLIK
     section("CZESC D: Blik", [] {
-        Platnosc b = Blik{ 250, 123456 };
+        Payment b = Blik{ 250, 123456 };
         CHECK(b.index() == 3);
-        CHECK(opis(b) == "blik: 250 zl");
-        CHECK(kwota(b) == 250);
-        CHECK(prowizja(b) == 2);                    // 250 / 100 = 2
-        CHECK(prowizja(Blik{ 99, 1 }) == 0);
+        CHECK(describe(b) == "blik: 250 zl");
+        CHECK(amount_of(b) == 250);
+        CHECK(commission(b) == 2);                    // 250 / 100 = 2
+        CHECK(commission(Blik{ 99, 1 }) == 0);
         // Pozostałe rodzaje działają jak przedtem.
-        CHECK(prowizja(Karta{ 200, "1234" }) == 4);
-        CHECK(opis(Gotowka{ 50 }) == "gotowka: 50 zl");
+        CHECK(commission(Card{ 200, "1234" }) == 4);
+        CHECK(describe(Cash{ 50 }) == "gotowka: 50 zl");
         });
 #else
     std::cout << "\n== CZESC D: Blik ==\n";
-    std::cout << "[BLAD] czesc D niewykonana: dopisz Blik do Platnosc "
-        "i odkomentuj #define WLACZ_BLIK\n";
+    std::cout << "[BLAD] czesc D niewykonana: dopisz Blik do Payment "
+        "i odkomentuj #define ENABLE_BLIK\n";
     ++failures;
 #endif
 

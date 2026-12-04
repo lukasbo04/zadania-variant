@@ -4,20 +4,22 @@
 //
 //  OPIS
 //    Zamówienie przechodzi przez stany: nowe, opłacone, wysłane, dostarczone
-//    albo anulowane. Każdy stan to osobna struktura, która trzyma tylko te
-//    dane, które mają w nim sens (np. numer przesyłki istnieje dopiero
-//    w stanie "wysłane"). Zmiany stanu wywołują zdarzenia: wpłata, wysyłka,
-//    odbiór, anulowanie. Stany i zdarzenia to dwa osobne warianty:
+//    albo anulowane (w kodzie: New, Paid, Shipped, Delivered, Cancelled).
+//    Każdy stan to osobna struktura, która trzyma tylko te dane, które mają
+//    w nim sens (np. numer przesyłki istnieje dopiero w stanie "wysłane").
+//    Zmiany stanu wywołują zdarzenia: wpłata (Payment), wysyłka (Dispatch),
+//    odbiór (Receipt), anulowanie (Cancellation). Stany i zdarzenia to dwa
+//    osobne warianty:
 //
-//        using Stan      = std::variant<Nowe, Oplacone, Wyslane,
-//                                       Dostarczone, Anulowane>;
-//        using Zdarzenie = std::variant<Wplata, Wysylka, Odbior, Anulowanie>;
+//        using State = std::variant<New, Paid, Shipped,
+//                                   Delivered, Cancelled>;
+//        using Event = std::variant<Payment, Dispatch, Receipt, Cancellation>;
 //
 //  CO ROBISZ
-//    a) obsluz        nowy stan po jednym zdarzeniu,
-//    b) opis          stan zapisany tekstem,
-//    c) czy_koncowy   czy ze stanu nie da się już nigdzie przejść,
-//    d) przetworz     obsługa listy zdarzeń z dziennikiem zmian stanu.
+//    a) handle        nowy stan po jednym zdarzeniu,
+//    b) describe      stan zapisany tekstem,
+//    c) is_final      czy ze stanu nie da się już nigdzie przejść,
+//    d) process       obsługa listy zdarzeń z dziennikiem zmian stanu.
 //
 //  JAK SPRAWDZIĆ
 //    Skompiluj i uruchom program. [OK] = test zaliczony, [BLAD] = do poprawy.
@@ -78,96 +80,96 @@ template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 // ----------------------------------------------------------------------------
 //  GOTOWE: stany zamówienia
 // ----------------------------------------------------------------------------
-struct Nowe { std::string klient; int do_zaplaty; };   // kwota w zł
-struct Oplacone { std::string klient; };
-struct Wyslane { std::string klient; std::string przesylka; };
-struct Dostarczone { std::string klient; };
-struct Anulowane { std::string powod; };
-using Stan = std::variant<Nowe, Oplacone, Wyslane, Dostarczone, Anulowane>;
-//                        0     1         2        3            4
+struct New { std::string customer; int amount_due; };   // kwota w zł
+struct Paid { std::string customer; };
+struct Shipped { std::string customer; std::string tracking_number; };
+struct Delivered { std::string customer; };
+struct Cancelled { std::string reason; };
+using State = std::variant<New, Paid, Shipped, Delivered, Cancelled>;
+//                         0    1     2        3          4
 
 // ----------------------------------------------------------------------------
 //  GOTOWE: zdarzenia
 // ----------------------------------------------------------------------------
-struct Wplata { int kwota; };
-struct Wysylka { std::string numer; };
-struct Odbior {};
-struct Anulowanie { std::string powod; };
-using Zdarzenie = std::variant<Wplata, Wysylka, Odbior, Anulowanie>;
+struct Payment { int amount; };
+struct Dispatch { std::string number; };
+struct Receipt {};
+struct Cancellation { std::string reason; };
+using Event = std::variant<Payment, Dispatch, Receipt, Cancellation>;
 
 // ----------------------------------------------------------------------------
-//  a) obsluz
+//  a) handle
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć nowy stan po zdarzeniu. Reguły przejść:
 //
-//    +-----------+-----------------------------+-----------------------------+
-//    | stan      | zdarzenie                   | nowy stan                   |
-//    +-----------+-----------------------------+-----------------------------+
-//    | Nowe      | Wplata (kwota == do_zaplaty)| Oplacone (ten sam klient)   |
-//    | Nowe      | Anulowanie                  | Anulowane (powód ze zdarz.) |
-//    | Oplacone  | Wysylka                     | Wyslane (klient, numer)     |
-//    | Oplacone  | Anulowanie                  | Anulowane (powód ze zdarz.) |
-//    | Wyslane   | Odbior                      | Dostarczone (ten sam klient)|
-//    +-----------+-----------------------------+-----------------------------+
+//    +----------+--------------------------------+------------------------------+
+//    | stan     | zdarzenie                      | nowy stan                    |
+//    +----------+--------------------------------+------------------------------+
+//    | New      | Payment (amount == amount_due) | Paid (ten sam klient)        |
+//    | New      | Cancellation                   | Cancelled (powód ze zdarz.)  |
+//    | Paid     | Dispatch                       | Shipped (klient, numer)      |
+//    | Paid     | Cancellation                   | Cancelled (powód ze zdarz.)  |
+//    | Shipped  | Receipt                        | Delivered (ten sam klient)   |
+//    +----------+--------------------------------+------------------------------+
 //
 //    Każda para stan + zdarzenie, której nie ma w tabeli, NIE zmienia stanu:
 //    zwróć wtedy ten sam stan razem z jego danymi. Dotyczy to m.in. wpłaty
 //    o złej kwocie, anulowania zamówienia wysłanego oraz wszystkich zdarzeń
-//    w stanach końcowych (Dostarczone, Anulowane).
+//    w stanach końcowych (Delivered, Cancelled).
 //
 //  UŻYJ:        std::visit po STANIE oraz std::get_if po ZDARZENIU
-Stan obsluz(const Stan& stan, const Zdarzenie& zdarzenie) {
-    (void)stan;
-    (void)zdarzenie;
-    return Stan{};
+State handle(const State& state, const Event& event) {
+    (void)state;
+    (void)event;
+    return State{};
 }
 
 // ----------------------------------------------------------------------------
-//  b) opis
+//  b) describe
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Zwróć opis stanu:
 //
-//                 Nowe         ->  "nowe, do zaplaty 120 zl"
-//                 Oplacone     ->  "oplacone"
-//                 Wyslane      ->  "wyslane, przesylka PL123"
-//                 Dostarczone  ->  "dostarczone"
-//                 Anulowane    ->  "anulowane: brak towaru"
+//                 New        ->  "nowe, do zaplaty 120 zl"
+//                 Paid       ->  "oplacone"
+//                 Shipped    ->  "wyslane, przesylka PL123"
+//                 Delivered  ->  "dostarczone"
+//                 Cancelled  ->  "anulowane: brak towaru"
 //
 //  UŻYJ:        std::visit z overloaded{...}
-std::string opis(const Stan& stan) {
-    (void)stan;
+std::string describe(const State& state) {
+    (void)state;
     return "TODO";
 }
 
 // ----------------------------------------------------------------------------
-//  c) czy_koncowy
+//  c) is_final
 // ----------------------------------------------------------------------------
-//  ZADANIE:     Zwróć true dla stanów końcowych: Dostarczone i Anulowane.
+//  ZADANIE:     Zwróć true dla stanów końcowych: Delivered i Cancelled.
 //  UŻYJ:        std::holds_alternative
-bool czy_koncowy(const Stan& stan) {
-    (void)stan;
+bool is_final(const State& state) {
+    (void)state;
     return false;
 }
 
 // ----------------------------------------------------------------------------
-//  d) przetworz
+//  d) process
 // ----------------------------------------------------------------------------
 //  ZADANIE:     Obsłuż zdarzenia po kolei, zaczynając od podanego stanu,
 //               i zwróć stan końcowy. Za każdym razem, gdy zdarzenie ZMIENIA
 //               RODZAJ stanu (index() przed i po jest różny), dopisz na końcu
-//               `dziennika` wiersz:
+//               `journal` wiersz:
 //
-//                   opis(stary) + " -> " + opis(nowy)
+//                   describe(old_state) + " -> " + describe(new_state)
 //
 //               Zdarzenia zignorowane (rodzaj stanu bez zmian) nie trafiają
 //               do dziennika. Wiersze już obecne w dzienniku zostają.
-//  UŻYJ:        obsluz, opis, index(), push_back
-Stan przetworz(Stan stan, const std::vector<Zdarzenie>& zdarzenia,
-    std::vector<std::string>& dziennik) {
-    (void)stan;
-    (void)zdarzenia;
-    (void)dziennik;
-    return Stan{};
+//  UŻYJ:        handle, describe, index(), push_back
+State process(State state, const std::vector<Event>& events,
+    std::vector<std::string>& journal) {
+    (void)state;
+    (void)events;
+    (void)journal;
+    return State{};
 }
 
 // ============================================================================
@@ -175,137 +177,137 @@ Stan przetworz(Stan stan, const std::vector<Zdarzenie>& zdarzenia,
 // ============================================================================
 
 int main() {
-    section("a) obsluz: przejscia", [] {
-        const Stan nowe = Nowe{ "Ada", 120 };
-        const Stan oplacone = Oplacone{ "Ada" };
-        const Stan wyslane = Wyslane{ "Ada", "PL123" };
+    section("a) handle: przejscia", [] {
+        const State new_order = New{ "Ada", 120 };
+        const State paid = Paid{ "Ada" };
+        const State shipped = Shipped{ "Ada", "PL123" };
 
-        // Nowe
-        const Stan s1 = obsluz(nowe, Wplata{ 120 });
-        CHECK(std::holds_alternative<Oplacone>(s1) && std::get<Oplacone>(s1).klient == "Ada");
-        const Stan s2 = obsluz(nowe, Anulowanie{ "zmiana zdania" });
-        CHECK(std::holds_alternative<Anulowane>(s2) && std::get<Anulowane>(s2).powod == "zmiana zdania");
+        // New
+        const State s1 = handle(new_order, Payment{ 120 });
+        CHECK(std::holds_alternative<Paid>(s1) && std::get<Paid>(s1).customer == "Ada");
+        const State s2 = handle(new_order, Cancellation{ "zmiana zdania" });
+        CHECK(std::holds_alternative<Cancelled>(s2) && std::get<Cancelled>(s2).reason == "zmiana zdania");
 
-        // Oplacone
-        const Stan s3 = obsluz(oplacone, Wysylka{ "PL123" });
-        CHECK(std::holds_alternative<Wyslane>(s3));
-        CHECK(std::get_if<Wyslane>(&s3) && std::get<Wyslane>(s3).klient == "Ada"
-            && std::get<Wyslane>(s3).przesylka == "PL123");
-        const Stan s4 = obsluz(oplacone, Anulowanie{ "brak towaru" });
-        CHECK(std::holds_alternative<Anulowane>(s4) && std::get<Anulowane>(s4).powod == "brak towaru");
+        // Paid
+        const State s3 = handle(paid, Dispatch{ "PL123" });
+        CHECK(std::holds_alternative<Shipped>(s3));
+        CHECK(std::get_if<Shipped>(&s3) && std::get<Shipped>(s3).customer == "Ada"
+            && std::get<Shipped>(s3).tracking_number == "PL123");
+        const State s4 = handle(paid, Cancellation{ "brak towaru" });
+        CHECK(std::holds_alternative<Cancelled>(s4) && std::get<Cancelled>(s4).reason == "brak towaru");
 
-        // Wyslane
-        const Stan s5 = obsluz(wyslane, Odbior{});
-        CHECK(std::holds_alternative<Dostarczone>(s5) && std::get<Dostarczone>(s5).klient == "Ada");
+        // Shipped
+        const State s5 = handle(shipped, Receipt{});
+        CHECK(std::holds_alternative<Delivered>(s5) && std::get<Delivered>(s5).customer == "Ada");
 
         // Zdarzenia ignorowane zachowują nie tylko rodzaj stanu, ale i jego dane.
-        const Stan s6 = obsluz(nowe, Wplata{ 50 });
-        CHECK(std::holds_alternative<Nowe>(s6) && std::get<Nowe>(s6).do_zaplaty == 120
-            && std::get<Nowe>(s6).klient == "Ada");
-        const Stan s7 = obsluz(wyslane, Anulowanie{ "za pozno" });
-        CHECK(std::holds_alternative<Wyslane>(s7) && std::get<Wyslane>(s7).przesylka == "PL123");
+        const State s6 = handle(new_order, Payment{ 50 });
+        CHECK(std::holds_alternative<New>(s6) && std::get<New>(s6).amount_due == 120
+            && std::get<New>(s6).customer == "Ada");
+        const State s7 = handle(shipped, Cancellation{ "za pozno" });
+        CHECK(std::holds_alternative<Shipped>(s7) && std::get<Shipped>(s7).tracking_number == "PL123");
         });
 
-    section("a) obsluz: wszystkie 25 par stan + zdarzenie", [] {
-        const std::vector<Stan> stany = {
-            Nowe{ "Ada", 120 }, Oplacone{ "Ada" }, Wyslane{ "Ada", "PL123" },
-            Dostarczone{ "Ada" }, Anulowane{ "brak towaru" },
+    section("a) handle: wszystkie 25 par stan + zdarzenie", [] {
+        const std::vector<State> states = {
+            New{ "Ada", 120 }, Paid{ "Ada" }, Shipped{ "Ada", "PL123" },
+            Delivered{ "Ada" }, Cancelled{ "brak towaru" },
         };
-        const std::vector<Zdarzenie> zdarzenia = {
-            Wplata{ 120 },      // zgodna z do_zaplaty
-            Wplata{ 50 },       // niezgodna
-            Wysylka{ "PL999" },
-            Odbior{},
-            Anulowanie{ "powod" },
+        const std::vector<Event> events = {
+            Payment{ 120 },      // zgodna z amount_due
+            Payment{ 50 },       // niezgodna
+            Dispatch{ "PL999" },
+            Receipt{},
+            Cancellation{ "powod" },
         };
         // Oczekiwany index() nowego stanu: wiersz = stan, kolumna = zdarzenie.
-        const std::size_t oczekiwane[5][5] = {
-            // Wplata ok, Wplata zla, Wysylka, Odbior, Anulowanie
-            { 1, 0, 0, 0, 4 },   // Nowe
-            { 1, 1, 2, 1, 4 },   // Oplacone
-            { 2, 2, 2, 3, 2 },   // Wyslane
-            { 3, 3, 3, 3, 3 },   // Dostarczone
-            { 4, 4, 4, 4, 4 },   // Anulowane
+        const std::size_t expected[5][5] = {
+            // Payment ok, Payment zla, Dispatch, Receipt, Cancellation
+            { 1, 0, 0, 0, 4 },   // New
+            { 1, 1, 2, 1, 4 },   // Paid
+            { 2, 2, 2, 3, 2 },   // Shipped
+            { 3, 3, 3, 3, 3 },   // Delivered
+            { 4, 4, 4, 4, 4 },   // Cancelled
         };
-        int zle = 0;
-        for (std::size_t i = 0; i < stany.size(); ++i) {
-            for (std::size_t j = 0; j < zdarzenia.size(); ++j) {
-                if (obsluz(stany[i], zdarzenia[j]).index() != oczekiwane[i][j]) {
+        int wrong = 0;
+        for (std::size_t i = 0; i < states.size(); ++i) {
+            for (std::size_t j = 0; j < events.size(); ++j) {
+                if (handle(states[i], events[j]).index() != expected[i][j]) {
                     std::cout << "  zla para: stan " << i << ", zdarzenie " << j << '\n';
-                    ++zle;
+                    ++wrong;
                 }
             }
         }
-        CHECK(zle == 0);
+        CHECK(wrong == 0);
         });
 
-    section("b) opis", [] {
-        CHECK(opis(Nowe{ "Ada", 120 }) == "nowe, do zaplaty 120 zl");
-        CHECK(opis(Oplacone{ "Ada" }) == "oplacone");
-        CHECK(opis(Wyslane{ "Ada", "PL123" }) == "wyslane, przesylka PL123");
-        CHECK(opis(Dostarczone{ "Ada" }) == "dostarczone");
-        CHECK(opis(Anulowane{ "brak towaru" }) == "anulowane: brak towaru");
+    section("b) describe", [] {
+        CHECK(describe(New{ "Ada", 120 }) == "nowe, do zaplaty 120 zl");
+        CHECK(describe(Paid{ "Ada" }) == "oplacone");
+        CHECK(describe(Shipped{ "Ada", "PL123" }) == "wyslane, przesylka PL123");
+        CHECK(describe(Delivered{ "Ada" }) == "dostarczone");
+        CHECK(describe(Cancelled{ "brak towaru" }) == "anulowane: brak towaru");
         });
 
-    section("c) czy_koncowy", [] {
-        CHECK(!czy_koncowy(Nowe{ "Ada", 1 }));
-        CHECK(!czy_koncowy(Oplacone{ "Ada" }));
-        CHECK(!czy_koncowy(Wyslane{ "Ada", "PL1" }));
-        CHECK(czy_koncowy(Dostarczone{ "Ada" }));
-        CHECK(czy_koncowy(Anulowane{ "x" }));
+    section("c) is_final", [] {
+        CHECK(!is_final(New{ "Ada", 1 }));
+        CHECK(!is_final(Paid{ "Ada" }));
+        CHECK(!is_final(Shipped{ "Ada", "PL1" }));
+        CHECK(is_final(Delivered{ "Ada" }));
+        CHECK(is_final(Cancelled{ "x" }));
         });
 
-    section("d) przetworz: zamowienie dostarczone", [] {
-        std::vector<std::string> dziennik;
-        const std::vector<Zdarzenie> zdarzenia = {
-            Wplata{ 50 },              // zla kwota: ignorowana
-            Wplata{ 120 },             // Nowe -> Oplacone
-            Odbior{},                // Oplacone + Odbior: ignorowane
-            Wysylka{ "PL123" },        // Oplacone -> Wyslane
-            Anulowanie{ "za pozno" },  // Wyslane + Anulowanie: ignorowane
-            Odbior{},                // Wyslane -> Dostarczone
-            Wysylka{ "PL777" },        // stan koncowy: ignorowane
+    section("d) process: zamowienie dostarczone", [] {
+        std::vector<std::string> journal;
+        const std::vector<Event> events = {
+            Payment{ 50 },              // zla kwota: ignorowana
+            Payment{ 120 },             // New -> Paid
+            Receipt{},                  // Paid + Receipt: ignorowane
+            Dispatch{ "PL123" },        // Paid -> Shipped
+            Cancellation{ "za pozno" }, // Shipped + Cancellation: ignorowane
+            Receipt{},                  // Shipped -> Delivered
+            Dispatch{ "PL777" },        // stan koncowy: ignorowane
         };
-        const Stan wynik = przetworz(Nowe{ "Ada", 120 }, zdarzenia, dziennik);
+        const State result = process(New{ "Ada", 120 }, events, journal);
 
-        CHECK(std::holds_alternative<Dostarczone>(wynik));
-        CHECK(czy_koncowy(wynik));
-        CHECK(dziennik.size() == 3);
-        CHECK(dziennik.size() == 3 && dziennik[0] == "nowe, do zaplaty 120 zl -> oplacone");
-        CHECK(dziennik.size() == 3 && dziennik[1] == "oplacone -> wyslane, przesylka PL123");
-        CHECK(dziennik.size() == 3 && dziennik[2] == "wyslane, przesylka PL123 -> dostarczone");
+        CHECK(std::holds_alternative<Delivered>(result));
+        CHECK(is_final(result));
+        CHECK(journal.size() == 3);
+        CHECK(journal.size() == 3 && journal[0] == "nowe, do zaplaty 120 zl -> oplacone");
+        CHECK(journal.size() == 3 && journal[1] == "oplacone -> wyslane, przesylka PL123");
+        CHECK(journal.size() == 3 && journal[2] == "wyslane, przesylka PL123 -> dostarczone");
 
         std::cout << "\nDziennik zamowienia Ady:\n";
-        for (const std::string& wiersz : dziennik) {
-            std::cout << "  " << wiersz << '\n';
+        for (const std::string& entry : journal) {
+            std::cout << "  " << entry << '\n';
         }
-        std::cout << "Stan koncowy: " << opis(wynik) << '\n';
+        std::cout << "Stan koncowy: " << describe(result) << '\n';
         });
 
-    section("d) przetworz: zamowienie anulowane", [] {
-        std::vector<std::string> dziennik;
-        const std::vector<Zdarzenie> zdarzenia = {
-            Anulowanie{ "brak towaru" },
-            Wplata{ 80 },              // stan koncowy: ignorowane
-            Anulowanie{ "drugi raz" }, // stan koncowy: ignorowane
+    section("d) process: zamowienie anulowane", [] {
+        std::vector<std::string> journal;
+        const std::vector<Event> events = {
+            Cancellation{ "brak towaru" },
+            Payment{ 80 },              // stan koncowy: ignorowane
+            Cancellation{ "drugi raz" }, // stan koncowy: ignorowane
         };
-        const Stan wynik = przetworz(Nowe{ "Jan", 80 }, zdarzenia, dziennik);
+        const State result = process(New{ "Jan", 80 }, events, journal);
 
-        CHECK(opis(wynik) == "anulowane: brak towaru");
-        CHECK(dziennik.size() == 1);
-        CHECK(dziennik.size() == 1 && dziennik[0] == "nowe, do zaplaty 80 zl -> anulowane: brak towaru");
+        CHECK(describe(result) == "anulowane: brak towaru");
+        CHECK(journal.size() == 1);
+        CHECK(journal.size() == 1 && journal[0] == "nowe, do zaplaty 80 zl -> anulowane: brak towaru");
         });
 
-    section("d) przetworz: brak zdarzen i dziennik dopisywany", [] {
-        std::vector<std::string> dziennik = { "wpis wczesniejszy" };
-        const Stan bez_zmian = przetworz(Oplacone{ "Ewa" }, {}, dziennik);
-        CHECK(std::holds_alternative<Oplacone>(bez_zmian));
-        CHECK(dziennik.size() == 1);   // nic nie dopisano, nic nie skasowano
+    section("d) process: brak zdarzen i dziennik dopisywany", [] {
+        std::vector<std::string> journal = { "wpis wczesniejszy" };
+        const State unchanged = process(Paid{ "Ewa" }, {}, journal);
+        CHECK(std::holds_alternative<Paid>(unchanged));
+        CHECK(journal.size() == 1);   // nic nie dopisano, nic nie skasowano
 
-        const Stan dalej = przetworz(Oplacone{ "Ewa" }, { Wysylka{ "PL5" } }, dziennik);
-        CHECK(std::holds_alternative<Wyslane>(dalej));
-        CHECK(dziennik.size() == 2);   // dopisano na końcu
-        CHECK(dziennik.size() == 2 && dziennik[0] == "wpis wczesniejszy");
+        const State next = process(Paid{ "Ewa" }, { Dispatch{ "PL5" } }, journal);
+        CHECK(std::holds_alternative<Shipped>(next));
+        CHECK(journal.size() == 2);   // dopisano na końcu
+        CHECK(journal.size() == 2 && journal[0] == "wpis wczesniejszy");
         });
 
     std::cout << (failures == 0 ? "\nWszystko OK.\n" : "\nSa bledy - popraw kod.\n");

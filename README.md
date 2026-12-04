@@ -1,7 +1,7 @@
 # `std::variant` w C++17: zadania
 
 Pięć [zadań na zajęcia](zadania.md): dwa najprostsze, jedno konkretne i dwa praktyczne.
-Zadania są przeznaczone do samodzielnego wykonania, bez pomocy AI.
+Zadania są przeznaczone do samodzielnego wykonania.
 
 - [Zadanie 1](zadanie1) (najprostsze): pole formularza. Przewidywanie wyniku i odczyt przez `index`, `holds_alternative`, `get`, `get_if`.
 - [Zadanie 2](zadanie2) (najprostsze): gniazdo sesji. `std::monostate`, `emplace`, kopiowanie, `swap` i zmiana wartości przez `get_if`.
@@ -26,7 +26,7 @@ Zadania nie wymagają żadnych dodatkowych bibliotek, tylko biblioteki standardo
    - `NARZĘDZIA TESTOWE` (gotowe, nie zmieniaj),
    - `TWOJE ZADANIE` (tu pracujesz): każda funkcja do uzupełnienia ma ramkę z opisem (`ZADANIE`, `UŻYJ`, `PODPOWIEDŹ`) i oznaczenie `TODO`,
    - `TESTY` (gotowe, nie zmieniaj).
-3. W funkcjach do uzupełnienia argumenty mają już nazwy, a pod nimi stoi `(void)nazwa;`. Chroni to przed ostrzeżeniem o nieużywanym argumencie, zanim zaczniesz go używać. Gdy użyjesz argumentu, tę linię możesz usunąć.
+3. W funkcjach do uzupełnienia argumenty mają już nazwy, a pod nimi stoi `(void)name;`. Chroni to przed ostrzeżeniem o nieużywanym argumencie, zanim zaczniesz go używać. Gdy użyjesz argumentu, tę linię możesz usunąć.
 4. Skompiluj i uruchom program. Każda linia `[OK]` to zaliczony test, a `[BLAD]` to coś do poprawienia.
 5. Zadanie jest skończone, gdy na końcu pojawi się `Wszystko OK.` (kod wyjścia programu to wtedy `0`).
 
